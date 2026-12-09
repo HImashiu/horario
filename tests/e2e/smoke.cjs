@@ -370,6 +370,43 @@ const step = async (name, fn) => { await fn(); steps.push(name); console.log(`�
         await pc.waitForFunction(() => { try { const l = JSON.parse(localStorage.getItem('bannerScheduleBuilderState_v1')).sections.filter(x => x.code === 'QUIM1104'); return l.length === 1 && l[0].term === '202710' && l[0].schedules[0].days[0] === 'Jueves'; } catch { return false; } }, null, { timeout: 5000 });
       }
     });
+    await step('the lab is shown attached to Química, and removing Química removes it', async () => {
+      await pc.evaluate(() => localStorage.clear());
+      await pc.goto(base);
+      await pc.click('.program-card[data-program="civil"]');
+      await pc.click('.pblock[data-key="QUIM1103"]');
+      await pc.waitForFunction(k => JSON.parse(localStorage.getItem(k)).basket.length === 2, 'bannerScheduleBuilderState_v1');
+      await pc.click('.nav [data-view="horario"]');
+      await pc.waitForSelector('.course-card');
+      const cards = await pc.$$eval('.course-card', els => els.map(e => e.innerText.replace(/\s+/g, ' ')));
+      assert.equal(cards.length, 2);
+      assert.ok(/laboratorio/i.test(cards[0]) && /Química/.test(cards[0]), `parent first, mentioning its lab: ${cards[0]}`);
+      assert.ok(/Va con Química/.test(cards[1]), `lab second, attached: ${cards[1]}`);
+      const dots = await pc.$$eval('.course-card button[data-action="course:focus"] > span:first-child', els => els.map(e => e.style.background));
+      assert.equal(dots[0], dots[1], 'same colour');
+      await pc.click('.nav [data-view="pensum"]');
+      await pc.click('.pblock[data-key="QUIM1103"]');
+      await pc.waitForFunction(k => JSON.parse(localStorage.getItem(k)).basket.length === 0, 'bannerScheduleBuilderState_v1');
+    });
+    await step('a Química added before the lab existed gets QUIM1104 once, and a lab you remove stays removed', async () => {
+      const KEY = 'bannerScheduleBuilderState_v1';
+      const basket = () => pc.evaluate(k => JSON.parse(localStorage.getItem(k)).basket.map(x => x.code), KEY);
+      await pc.evaluate(() => localStorage.clear());
+      await pc.goto(base);
+      await pc.click('.program-card[data-program="civil"]');
+      await pc.click('.pblock[data-key="QUIM1103"]');
+      await pc.waitForFunction(k => JSON.parse(localStorage.getItem(k)).basket.length === 2, KEY);
+      // Old state: Química alone, nothing remembered about its lab.
+      await pc.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); s.basket = s.basket.filter(b => b.code !== 'QUIM1104'); s.profile.coreqDone = []; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+      await pc.reload();
+      await pc.waitForSelector('.toast >> text=correquisito de una materia');
+      assert.deepEqual((await basket()).sort(), ['QUIM1103', 'QUIM1104']);
+      // The student removes the lab on purpose: it must not come back.
+      await pc.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); s.basket = s.basket.filter(b => b.code !== 'QUIM1104'); localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+      await pc.reload();
+      await pc.waitForTimeout(800);
+      assert.deepEqual(await basket(), ['QUIM1103']);
+    });
     await ctxC.close();
 
     const phone = await browser.newContext({ ...devices['iPhone 13'] });
