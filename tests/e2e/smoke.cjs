@@ -288,6 +288,20 @@ const step = async (name, fn) => { await fn(); steps.push(name); console.log(`âœ
       assert.ok(await pw.locator('#watch-btn .bell-dot').count(), 'the bell shows the open section');
       await shot(pw, 'e2e-12-seat-alert.png');
     });
+    await step('search by code: Enter and the Buscar button search without closing the dialog', async () => {
+      await pw.click('.nav [data-view="pensum"]');
+      await pw.click('[data-action="search:open"] >> nth=0');
+      await pw.waitForSelector('#search-q');
+      await pw.fill('#search-q', 'MATE1203');
+      await pw.press('#search-q', 'Enter');
+      await pw.waitForSelector('#search-results .card');
+      assert.ok(await pw.evaluate(() => document.getElementById('dlg').open), 'the dialog stays open');
+      await pw.fill('#search-q', 'MATE 1203');
+      await pw.click('[data-action="search:submit"]');
+      await pw.waitForSelector('#search-results .card');
+      assert.ok(await pw.evaluate(() => document.getElementById('dlg').open), 'the dialog stays open');
+      await pw.keyboard.press('Escape');
+    });
     await ctxW.close();
 
     const phone = await browser.newContext({ ...devices['iPhone 13'] });

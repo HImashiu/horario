@@ -22,13 +22,15 @@ export function openSearch({ q = '', slot = null } = {}) {
 }
 
 function bodyHtml() {
-  return `<form class="flex flex-col sm:flex-row gap-2" data-submit="search:submit">
+  // A div, not a <form>: the dialog itself is a <form method="dialog">, and a nested <form> is dropped
+  // by the HTML parser, so Enter/Buscar used to submit the dialog and close it without searching.
+  return `<div class="flex flex-col sm:flex-row gap-2" data-keydown="search:key">
       <label class="sr-only" for="search-q">Código o nombre</label>
       <input id="search-q" name="q" class="input flex-1" placeholder="Código o nombre, ej. MATE1214 o Termodinámica" value="${esc(ctx.query)}" autofocus ${PREVIEW ? 'disabled' : ''}>
       <label class="sr-only" for="search-term">Periodo</label>
       <input id="search-term" name="term" class="input sm:w-36" placeholder="Periodo (opcional)" value="${esc(S.term)}" ${PREVIEW ? 'disabled' : ''}>
-      <button class="btn btn-primary" ${PREVIEW ? 'disabled' : ''}><i class="fa-solid fa-magnifying-glass"></i>Buscar</button>
-    </form>
+      <button type="button" class="btn btn-primary" data-action="search:submit" ${PREVIEW ? 'disabled' : ''}><i class="fa-solid fa-magnifying-glass"></i>Buscar</button>
+    </div>
     ${PREVIEW ? `<p class="text-sm pill-warn rounded px-3 py-2">Esta vista previa no puede consultar ofertadecursos.uniandes.edu.co. En el sitio publicado la búsqueda funciona desde tu navegador. Aquí puedes cargar los datos demo o pegar el JSON.</p>` : ''}
     <div id="search-results" class="flex flex-col gap-2">${resultsHtml()}</div>
     <details class="card" ${PREVIEW ? 'open' : ''}>
@@ -91,6 +93,11 @@ async function runSearch(q) {
   ctx.busy = false; paint();
 }
 
+function submitSearch() {
+  S.term = ($('#search-term')?.value || '').trim();
+  runSearch($('#search-q')?.value || '');
+}
+
 function addCode(code) {
   const p = activePensum();
   const title = courseInfo(code).secs[0]?.title;
@@ -115,7 +122,8 @@ function importText(text) {
 
 handle({
   'search:open': ({ q, slot }) => openSearch({ q: q || '', slot: slot || null }),
-  'search:submit': (_, form) => { S.term = (form.term?.value || '').trim(); runSearch(form.q.value); },
+  'search:submit': () => submitSearch(),
+  'search:key': (_, __, e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); submitSearch(); } },
   'search:add': ({ code }) => addCode(code),
   'import:submit': () => importText($('#import-text')?.value || ''),
   'import:file': (_, input) => {
