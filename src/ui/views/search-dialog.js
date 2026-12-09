@@ -7,28 +7,31 @@ import { parseImport, parseItems } from '../../data/banner-import.js';
 import { demoBannerItems } from '../../data/demo.js';
 import { fmtCode } from '../../core/requirements.js';
 import { esc, data, handle, $ } from '../dom.js';
-import { ui, PREVIEW, activePensum } from '../state.js';
+import { ui, PREVIEW, activePensum, chosenKeys } from '../state.js';
 import { openDialog, closeDialog, dialogOpen, toast, confirmDialog } from '../layer.js';
 import { searchCourses, ingestSearch, queueFetch, LARGE_RESULT } from '../fetch-queue.js';
-import { categoryForCode } from '../../core/pensum.js';
+import { categoryForCode, courseMeta, routeOf } from '../../core/pensum.js';
+import { makeCtx, missingCoreqs } from '../../core/eligibility.js';
 
 let ctx = { slot: null, results: null, query: '', busy: false, error: null };
 
-export function openSearch({ q = '', slot = null } = {}) {
-  ctx = { slot: slot || null, results: null, query: q, busy: false, error: null };
+export function openSearch({ q = '', slot = null, results = null, run = true } = {}) {
+  ctx = { slot: slot || null, results, query: q, busy: false, error: null };
   const slotItem = slot ? basketItem(slot) : null;
   openDialog({ title: slotItem ? `Elegir curso para «${esc(slotItem.title)}»` : 'Buscar una materia', wide: true, html: bodyHtml() });
-  if (q) runSearch(q);
+  if (q && run && !results) runSearch(q);
 }
 
 function bodyHtml() {
-  return `<form class="flex flex-col sm:flex-row gap-2" data-submit="search:submit">
+  // A div, not a <form>: the dialog itself is a <form method="dialog">, and a nested <form> is dropped
+  // by the HTML parser, so Enter/Buscar used to submit the dialog and close it without searching.
+  return `<div class="flex flex-col sm:flex-row gap-2" data-keydown="search:key">
       <label class="sr-only" for="search-q">Código o nombre</label>
-      <input id="search-q" name="q" class="input flex-1" placeholder="Código o nombre, ej. MATE1214 o Termodinámica" value="${esc(ctx.query)}" autofocus ${PREVIEW ? 'disabled' : ''}>
+      <input id="search-q" name="q" class="input flex-1" placeholder="Código o nombre, ej. MATE1214, Termodinámica o CBU arte" value="${esc(ctx.query)}" autofocus ${PREVIEW ? 'disabled' : ''}>
       <label class="sr-only" for="search-term">Periodo</label>
       <input id="search-term" name="term" class="input sm:w-36" placeholder="Periodo (opcional)" value="${esc(S.term)}" ${PREVIEW ? 'disabled' : ''}>
-      <button class="btn btn-primary" ${PREVIEW ? 'disabled' : ''}><i class="fa-solid fa-magnifying-glass"></i>Buscar</button>
-    </form>
+      <button type="button" class="btn btn-primary" data-action="search:submit" ${PREVIEW ? 'disabled' : ''}><i class="fa-solid fa-magnifying-glass"></i>Buscar</button>
+    </div>
     ${PREVIEW ? `<p class="text-sm pill-warn rounded px-3 py-2">Esta vista previa no puede consultar ofertadecursos.uniandes.edu.co. En el sitio publicado la búsqueda funciona desde tu navegador. Aquí puedes cargar los datos demo o pegar el JSON.</p>` : ''}
     <div id="search-results" class="flex flex-col gap-2">${resultsHtml()}</div>
     <details class="card" ${PREVIEW ? 'open' : ''}>
@@ -79,16 +82,39 @@ async function runSearch(q) {
     const r = await searchCourses(query);
     if (r.empty) { ctx.results = []; }
     else {
-      if (r.count > LARGE_RESULT && !(await confirmDialog({ title: `«${query}» trajo ${r.count} secciones`, body: '¿Cargarlas todas? Puedes afinar la búsqueda con un código, ej. IMEC1543.', confirm: 'Cargar todas' }))) { ctx.busy = false; openSearch({ q: query, slot: ctx.slot }); return; }
+      if (r.count > LARGE_RESULT && !(await confirmDialog({ title: `«${query}» trajo ${r.count} secciones`, body: '¿Cargarlas todas? Puedes afinar la búsqueda con un código, ej. IMEC1543.', confirm: 'Cargar todas' }))) { openSearch({ q: query, slot: ctx.slot, run: false }); return; }
       const res = ingestSearch(r.raw, r.query);
       ctx.results = res.codes;
       afterDataChange();
-      if (!dialogOpen()) openSearch({ q: '', slot: ctx.slot });
+      // The size confirmation replaced the search dialog: bring it back with the results.
+      if (!dialogOpen()) openSearch({ q: query, slot: ctx.slot, results: res.codes });
     }
   } catch (e) {
     ctx.error = 'No se pudo conectar con Uniandes (bloqueo del navegador o sin conexión). Importa el JSON abajo.';
   }
   ctx.busy = false; paint();
+}
+
+function submitSearch() {
+  S.term = ($('#search-term')?.value || '').trim();
+  runSearch($('#search-q')?.value || '');
+}
+
+/** Corequisites of `code` in the active pensum that are not in next semester yet (Química → its lab). They are added and fetched. */
+function addCoreqs(code) {
+  const p = activePensum(); if (!p) return [];
+  const pctx = makeCtx(p, routeOf(p, S.profile.route).id, S.profile, chosenKeys());
+  const b = pctx.byCode.get(code); if (!b) return [];
+  const added = [];
+  for (const t of missingCoreqs(pctx, b)) {
+    const c = typeof t === 'string' ? t : Array.isArray(t) ? (t.find(x => pctx.byCode.has(x)) || t[0]) : null;
+    if (!c || p.external?.[c]?.kind === 'requirement' || itemForCode(c)) continue;
+    const meta = courseMeta(p, c);
+    addToBasket({ code: c, title: meta?.name || fmtCode(c), credits: meta?.credits ?? null, cat: categoryForCode(p, c) || undefined, source: 'coreq' });
+    added.push(c);
+  }
+  if (added.length) queueFetch(added);
+  return added;
 }
 
 function addCode(code) {
@@ -97,7 +123,8 @@ function addCode(code) {
   let it;
   if (ctx.slot && basketItem(ctx.slot)) { it = fillSlot(ctx.slot, code, title, creditsOf(code)); ctx.slot = null; closeDialog(); }
   else it = addToBasket({ code, title, credits: creditsOf(code), cat: p ? categoryForCode(p, code) || undefined : undefined, source: 'search' });
-  toast(`${it.title} agregada a tu próximo semestre.`, 'success');
+  const co = addCoreqs(code);
+  toast(`${it.title} agregada a tu próximo semestre${co.length ? ` con su correquisito ${co.map(fmtCode).join(', ')}` : ''}.`, 'success');
   commit();
   paint();
 }
@@ -115,7 +142,8 @@ function importText(text) {
 
 handle({
   'search:open': ({ q, slot }) => openSearch({ q: q || '', slot: slot || null }),
-  'search:submit': (_, form) => { S.term = (form.term?.value || '').trim(); runSearch(form.q.value); },
+  'search:submit': () => submitSearch(),
+  'search:key': (_, __, e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); submitSearch(); } },
   'search:add': ({ code }) => addCode(code),
   'import:submit': () => importText($('#import-text')?.value || ''),
   'import:file': (_, input) => {

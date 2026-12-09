@@ -1,6 +1,6 @@
 // Loads sections from the Uniandes API one course at a time (300 ms apart, like v7).
 import { S, ingestSections, afterDataChange } from '../state/store.js';
-import { fetchRaw, mapUniandesSection, normalizeQuery } from '../data/uniandes-api.js';
+import { fetchRaw, fetchCbu, parseCbuQuery, mapUniandesSection, normalizeQuery } from '../data/uniandes-api.js';
 import { ui, PREVIEW } from './state.js';
 import { toast } from './layer.js';
 
@@ -46,7 +46,8 @@ async function run() {
 /** Free search (code or words). Returns { codes, empty, count } or throws on network errors. */
 export async function searchCourses(query) {
   const q = normalizeQuery(query);
-  const raw = await fetchRaw(q, S.term);
+  const cbu = parseCbuQuery(q);
+  const raw = cbu ? await fetchCbu(cbu.words, S.term) : await fetchRaw(q, S.term);
   if (!raw.length) return { codes: [], empty: true, count: 0, raw };
   return { raw, count: raw.length, query: q };
 }

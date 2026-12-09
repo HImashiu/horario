@@ -86,3 +86,25 @@ test('requirement terms: single, any-of, and count-from-groups', () => {
   assert.equal(formatTerm({ count: 2, from: ['CPO1', 'CPO2'] }, { CPO1: { short: 'CPO1', options: [] }, CPO2: { short: 'CPO2', options: [] } }), '2 cursos de CPO1 o CPO2');
   assert.deepEqual(listCodes(['X', ['Y', 'Z'], { count: 1, from: ['CPO1'] }], groups), ['X', 'Y', 'Z', 'A1', 'A2']);
 });
+
+test('CBU search asks every CBU prefix and narrows by title words, ignoring accents', async () => {
+  const { parseCbuQuery, fetchCbu, CBU_PREFIXES } = await import('../../src/data/uniandes-api.js');
+  assert.deepEqual(parseCbuQuery('CBU'), { words: '' });
+  assert.deepEqual(parseCbuQuery(' cbu Música  '), { words: 'Música' });
+  assert.equal(parseCbuQuery('CBUX1234'), null);
+  assert.equal(parseCbuQuery('Arte'), null);
+  const asked = [];
+  const fake = async url => {
+    const prefix = new URL(url).searchParams.get('prefix'); asked.push(prefix);
+    return { ok: true, json: async () => [{ nrc: prefix, title: prefix === 'CBCA' ? 'MÚSICA Y SOCIEDAD' : 'OTRO CURSO' }] };
+  };
+  const all = await fetchCbu('', '', fake);
+  assert.deepEqual(asked.sort(), [...CBU_PREFIXES].sort());
+  assert.equal(all.length, CBU_PREFIXES.length);
+  const music = await fetchCbu('musica', '', fake);
+  assert.deepEqual(music.map(i => i.nrc), ['CBCA']);
+  // One prefix failing does not hide the others; all failing throws.
+  const flaky = async url => new URL(url).searchParams.get('prefix') === 'CBCC' ? { ok: false, status: 500 } : fake(url);
+  assert.equal((await fetchCbu('', '', flaky)).length, CBU_PREFIXES.length - 1);
+  await assert.rejects(fetchCbu('', '', async () => ({ ok: false, status: 500 })));
+});

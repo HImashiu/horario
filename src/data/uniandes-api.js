@@ -78,3 +78,37 @@ export async function fetchRaw(query, term = '', fetchImpl = globalThis.fetch) {
   const data = await response.json();
   return Array.isArray(data) ? data : [];
 }
+
+// ─── CBU (Ciclo Básico Uniandino) ────────────────────────────
+// CBU courses are not one department: the catalog spreads them over four prefixes.
+// CBCC = Colombia (the common course, CBCC1177), CBCO = Colombia, CBPC = Pensamiento científico,
+// CBCA = Culturas, artes y humanidades. Searching by name ("Arte") returns every course that
+// mentions the word, so "CBU" asks the API for these prefixes instead.
+export const CBU_PREFIXES = ['CBCC', 'CBCO', 'CBPC', 'CBCA'];
+
+/** "CBU" or "CBU arte música" → { words: 'arte música' }; anything else → null. */
+export function parseCbuQuery(q) {
+  const m = String(q).trim().match(/^cbu(?:\s+(.+))?$/i);
+  return m ? { words: (m[1] || '').trim() } : null;
+}
+
+export const prefixUrl = (prefix, term = '') =>
+  `${UNIANDES_API}?term=${encodeURIComponent(term || '')}&ptrm=&prefix=${encodeURIComponent(prefix)}&attr=&nameInput=`;
+
+const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Every word appears in the course title (ignoring case and accents). */
+export const titleHasWords = (item, words) => words.split(/\s+/).filter(Boolean).every(w => fold(item.title).includes(fold(w)));
+
+/** Raw items of all CBU prefixes, optionally narrowed by title words. Throws only if every prefix fails. */
+export async function fetchCbu(words = '', term = '', fetchImpl = globalThis.fetch) {
+  const results = await Promise.allSettled(CBU_PREFIXES.map(async prefix => {
+    const response = await fetchImpl(prefixUrl(prefix, term));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    return Array.isArray(data) ? data : [];
+  }));
+  const ok = results.filter(r => r.status === 'fulfilled');
+  if (!ok.length) throw results[0].reason;
+  const all = ok.flatMap(r => r.value);
+  return words ? all.filter(item => titleHasWords(item, words)) : all;
+}

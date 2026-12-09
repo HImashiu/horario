@@ -25,6 +25,8 @@ Proyecto estudiantil: no es un sitio oficial de la Universidad de los Andes.
 4. **Exportar**: compara tus horarios y copia los NRC para inscribirte.
    - **«Agregar al calendario»** descarga un archivo .ics para Google Calendar, Outlook o el celular: una clase semanal entre el primer y el último día de clases, sin festivos de Colombia ni la semana de receso.
 
+En «Buscar», escribe **CBU** (o **CBU arte**, **CBU música**…) para listar solo cursos del Ciclo Básico Uniandino (prefijos CBCC, CBCO, CBPC y CBCA).
+
 Si la búsqueda falla (bloqueo del navegador o sin conexión), en «Buscar» puedes importar el JSON de Banner o cargar datos demo.
 
 ## Pénsums
