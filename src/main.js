@@ -1,6 +1,7 @@
 // Entry point: shell (rail, top bar, tab bar), routing and global keys.
 import { S, load, subscribe, commit, currentDraft, switchDraft, courseState, isPending, evaluate, undo, redo, applyGen, cancelGen, clearAll, draftSections } from './state/store.js';
 import { getPensum } from './core/pensum.js';
+import { fmtCode } from './core/requirements.js';
 import { esc, data, handle, installDelegation, $, isMobile } from './ui/dom.js';
 import { ui, PREVIEW } from './ui/state.js';
 import { COURSE_PALETTE } from './ui/tones.js';
@@ -14,6 +15,7 @@ import { refreshAll } from './ui/fetch-queue.js';
 import { parseShareHash } from './core/share.js';
 import { watchTopbarHtml, syncWatchTimer } from './ui/watch.js';
 import './ui/views/search-dialog.js';
+import { syncCoreqs } from './ui/coreqs.js';
 
 const VIEWS = {
   pensum: { label: 'Mi pénsum', icon: 'fa-table-cells', render: renderPensumView },
@@ -154,8 +156,11 @@ function syncAutoRefresh() {
   const shared = parseShareHash(location.hash);
   if (shared) handleShareHash();
   else setView(VIEWS[fromHash] ? fromHash : (restored && S.profile.program ? 'horario' : 'pensum'));
+  const lateCoreqs = restored ? syncCoreqs() : [];
+  if (lateCoreqs.length) commit();
   syncAutoRefresh();
   if (migratedFrom) toast('Tu información pasó a la nueva versión: tus materias y horarios siguen aquí.', 'info');
+  else if (lateCoreqs.length) toast(`Agregamos ${lateCoreqs.map(c => fmtCode(c)).join(', ')} a tu próximo semestre: es correquisito de una materia que ya tenías.`, 'info');
   else if (restored) toast(`Bienvenido de vuelta: ${S.basket.length} materias y ${S.drafts.length} horario${S.drafts.length > 1 ? 's' : ''}.`, 'info');
   setInterval(() => { if (ui.view === 'horario' && !ui.dragIds && !popoverOpen('slot-popup')) renderCalendar(); }, 60 * 1000);
 })();

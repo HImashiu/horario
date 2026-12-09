@@ -14,6 +14,7 @@ import { gradCardHtml, gradChipHtml } from './plan-dialog.js';
 import { openPopover, closePopover, openDialog, closeDialog, confirmDialog, toast } from '../layer.js';
 import { queueFetch } from '../fetch-queue.js';
 import { openSearch } from './search-dialog.js';
+import { markCoreqDone, syncCoreqs } from '../coreqs.js';
 
 const mode = () => (S.prefs.pensumMode === 'history' ? 'history' : 'plan');
 const routeId = p => routeOf(p, S.profile.route).id;
@@ -320,6 +321,7 @@ function addBlock(p, ctx, b) {
     const meta = courseMeta(p, code);
     addToBasket({ code, title: meta?.name || fmtCode(code), credits: meta?.credits ?? null, cat: categoryForCode(p, code) || undefined, source: 'coreq' });
     added.push(code);
+    if (b.kind === 'course') markCoreqDone(b.code, code);
   }
   const fetchCodes = added.filter(Boolean);
   if (fetchCodes.length) queueFetch(fetchCodes);
@@ -439,6 +441,7 @@ handle({
     if (!getPensum(program)) return;
     if (S.profile.program && S.profile.program !== program && (S.basket.length || S.profile.passed.length)) toast(`Ahora ves el pénsum de ${getPensum(program).program}. Tus materias se mantienen.`, 'info');
     S.profile.program = program;
+    syncCoreqs();
     document.getElementById('view-pensum')?.scrollTo?.(0, 0);
     if (getPensum(program).routes.length < 2) S.profile.route = getPensum(program).routes[0].id;
     else if (!getPensum(program).routes.some(r => r.id === S.profile.route)) S.profile.route = null;
