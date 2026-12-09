@@ -7,10 +7,11 @@ import { parseImport, parseItems } from '../../data/banner-import.js';
 import { demoBannerItems } from '../../data/demo.js';
 import { fmtCode } from '../../core/requirements.js';
 import { esc, data, handle, $ } from '../dom.js';
-import { ui, PREVIEW, activePensum } from '../state.js';
+import { ui, PREVIEW, activePensum, chosenKeys } from '../state.js';
 import { openDialog, closeDialog, dialogOpen, toast, confirmDialog } from '../layer.js';
 import { searchCourses, ingestSearch, queueFetch, LARGE_RESULT } from '../fetch-queue.js';
-import { categoryForCode } from '../../core/pensum.js';
+import { categoryForCode, courseMeta, routeOf } from '../../core/pensum.js';
+import { makeCtx, missingCoreqs } from '../../core/eligibility.js';
 
 let ctx = { slot: null, results: null, query: '', busy: false, error: null };
 
@@ -99,13 +100,31 @@ function submitSearch() {
   runSearch($('#search-q')?.value || '');
 }
 
+/** Corequisites of `code` in the active pensum that are not in next semester yet (Química → its lab). They are added and fetched. */
+function addCoreqs(code) {
+  const p = activePensum(); if (!p) return [];
+  const pctx = makeCtx(p, routeOf(p, S.profile.route).id, S.profile, chosenKeys());
+  const b = pctx.byCode.get(code); if (!b) return [];
+  const added = [];
+  for (const t of missingCoreqs(pctx, b)) {
+    const c = typeof t === 'string' ? t : Array.isArray(t) ? (t.find(x => pctx.byCode.has(x)) || t[0]) : null;
+    if (!c || p.external?.[c]?.kind === 'requirement' || itemForCode(c)) continue;
+    const meta = courseMeta(p, c);
+    addToBasket({ code: c, title: meta?.name || fmtCode(c), credits: meta?.credits ?? null, cat: categoryForCode(p, c) || undefined, source: 'coreq' });
+    added.push(c);
+  }
+  if (added.length) queueFetch(added);
+  return added;
+}
+
 function addCode(code) {
   const p = activePensum();
   const title = courseInfo(code).secs[0]?.title;
   let it;
   if (ctx.slot && basketItem(ctx.slot)) { it = fillSlot(ctx.slot, code, title, creditsOf(code)); ctx.slot = null; closeDialog(); }
   else it = addToBasket({ code, title, credits: creditsOf(code), cat: p ? categoryForCode(p, code) || undefined : undefined, source: 'search' });
-  toast(`${it.title} agregada a tu próximo semestre.`, 'success');
+  const co = addCoreqs(code);
+  toast(`${it.title} agregada a tu próximo semestre${co.length ? ` con su correquisito ${co.map(fmtCode).join(', ')}` : ''}.`, 'success');
   commit();
   paint();
 }

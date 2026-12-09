@@ -315,6 +315,7 @@ const step = async (name, fn) => { await fn(); steps.push(name); console.log(`âœ
       let body = [];
       if (prefix === 'CBCA') body = [cb(1, 'CBCA', '1092', 'MÃšSICA Y SOCIEDAD'), cb(2, 'CBCA', '1123', 'HISTORIA DEL ARTE')];
       else if (prefix === 'CBPC') body = [cb(3, 'CBPC', '1056', 'PENSAMIENTO CIENTÃFICO')];
+      else if (name === 'QUIM1103') body = [cb(7, 'QUIM', '1103', 'QUIMICA')];
       else if (name === 'Arte') body = Array.from({ length: 160 }, (_, i) => cb(100 + i, 'ARTE', String(1000 + i), `CURSO ${i}`));
       r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
     });
@@ -340,6 +341,14 @@ const step = async (name, fn) => { await fn(); steps.push(name); console.log(`âœ
       await pc.waitForSelector('.dlg-text');
       await pc.click('.dlg-foot >> text=Cargar todas');
       await pc.waitForSelector('#search-results .card');
+    });
+    await step('search: adding QuÃ­mica from the search also adds its lab QUIM1104', async () => {
+      await pc.fill('#search-q', 'QUIM1103');
+      await pc.press('#search-q', 'Enter');
+      await pc.waitForSelector('#search-results [data-action="search:add"][data-code="QUIM1103"]');
+      await pc.click('#search-results [data-action="search:add"][data-code="QUIM1103"]');
+      await pc.waitForSelector('.toast >> text=con su correquisito');
+      await pc.waitForFunction(() => { try { const b = JSON.parse(localStorage.getItem('bannerScheduleBuilderState_v1')).basket.map(x => x.code); return b.includes('QUIM1103') && b.includes('QUIM1104'); } catch { return false; } }, null, { timeout: 5000 });
     });
     await ctxC.close();
 
