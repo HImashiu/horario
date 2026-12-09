@@ -363,13 +363,15 @@
   },
   "slotKinds": {
     "cbu": {
-      "hint": "5 cursos CBU de 3 créditos en Culturas, artes y humanidades y Ciencia, tecnología y sociedad. El curso común de Colombia es obligatorio.",
+      "hint": "Ciclo Básico Uniandino. Los chips buscan solo cursos CBU (prefijos CBCC, CBCO, CBPC y CBCA); en la búsqueda escribe «CBU» o «CBU arte» para filtrar por nombre.",
       "queries": [
-        "Colombia",
-        "Arte",
-        "Historia",
-        "Filosofía",
-        "Literatura"
+        "CBU",
+        "CBU arte",
+        "CBU historia",
+        "CBU filosofía",
+        "CBU literatura",
+        "CBU música",
+        "CBU colombia"
       ]
     },
     "cle": {

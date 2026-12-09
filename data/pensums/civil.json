@@ -419,13 +419,15 @@
   },
   "slotKinds": {
     "cbu": {
-      "hint": "5 cursos CBU: el común sobre Colombia, uno de Culturas, artes y humanidades, uno de Ciencia, tecnología y sociedad y dos más de cualquiera de esas dos áreas.",
+      "hint": "Ciclo Básico Uniandino. Los chips buscan solo cursos CBU (prefijos CBCC, CBCO, CBPC y CBCA); en la búsqueda escribe «CBU» o «CBU arte» para filtrar por nombre.",
       "queries": [
-        "Colombia",
-        "Arte",
-        "Historia",
-        "Filosofía",
-        "Ciencia"
+        "CBU",
+        "CBU arte",
+        "CBU historia",
+        "CBU filosofía",
+        "CBU literatura",
+        "CBU música",
+        "CBU colombia"
       ]
     },
     "cle": {

@@ -14,11 +14,11 @@ import { categoryForCode } from '../../core/pensum.js';
 
 let ctx = { slot: null, results: null, query: '', busy: false, error: null };
 
-export function openSearch({ q = '', slot = null } = {}) {
-  ctx = { slot: slot || null, results: null, query: q, busy: false, error: null };
+export function openSearch({ q = '', slot = null, results = null, run = true } = {}) {
+  ctx = { slot: slot || null, results, query: q, busy: false, error: null };
   const slotItem = slot ? basketItem(slot) : null;
   openDialog({ title: slotItem ? `Elegir curso para «${esc(slotItem.title)}»` : 'Buscar una materia', wide: true, html: bodyHtml() });
-  if (q) runSearch(q);
+  if (q && run && !results) runSearch(q);
 }
 
 function bodyHtml() {
@@ -26,7 +26,7 @@ function bodyHtml() {
   // by the HTML parser, so Enter/Buscar used to submit the dialog and close it without searching.
   return `<div class="flex flex-col sm:flex-row gap-2" data-keydown="search:key">
       <label class="sr-only" for="search-q">Código o nombre</label>
-      <input id="search-q" name="q" class="input flex-1" placeholder="Código o nombre, ej. MATE1214 o Termodinámica" value="${esc(ctx.query)}" autofocus ${PREVIEW ? 'disabled' : ''}>
+      <input id="search-q" name="q" class="input flex-1" placeholder="Código o nombre, ej. MATE1214, Termodinámica o CBU arte" value="${esc(ctx.query)}" autofocus ${PREVIEW ? 'disabled' : ''}>
       <label class="sr-only" for="search-term">Periodo</label>
       <input id="search-term" name="term" class="input sm:w-36" placeholder="Periodo (opcional)" value="${esc(S.term)}" ${PREVIEW ? 'disabled' : ''}>
       <button type="button" class="btn btn-primary" data-action="search:submit" ${PREVIEW ? 'disabled' : ''}><i class="fa-solid fa-magnifying-glass"></i>Buscar</button>
@@ -81,11 +81,12 @@ async function runSearch(q) {
     const r = await searchCourses(query);
     if (r.empty) { ctx.results = []; }
     else {
-      if (r.count > LARGE_RESULT && !(await confirmDialog({ title: `«${query}» trajo ${r.count} secciones`, body: '¿Cargarlas todas? Puedes afinar la búsqueda con un código, ej. IMEC1543.', confirm: 'Cargar todas' }))) { ctx.busy = false; openSearch({ q: query, slot: ctx.slot }); return; }
+      if (r.count > LARGE_RESULT && !(await confirmDialog({ title: `«${query}» trajo ${r.count} secciones`, body: '¿Cargarlas todas? Puedes afinar la búsqueda con un código, ej. IMEC1543.', confirm: 'Cargar todas' }))) { openSearch({ q: query, slot: ctx.slot, run: false }); return; }
       const res = ingestSearch(r.raw, r.query);
       ctx.results = res.codes;
       afterDataChange();
-      if (!dialogOpen()) openSearch({ q: '', slot: ctx.slot });
+      // The size confirmation replaced the search dialog: bring it back with the results.
+      if (!dialogOpen()) openSearch({ q: query, slot: ctx.slot, results: res.codes });
     }
   } catch (e) {
     ctx.error = 'No se pudo conectar con Uniandes (bloqueo del navegador o sin conexión). Importa el JSON abajo.';

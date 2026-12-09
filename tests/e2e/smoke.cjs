@@ -304,6 +304,45 @@ const step = async (name, fn) => { await fn(); steps.push(name); console.log(`�
     });
     await ctxW.close();
 
+    // ─── CBU search and large results, against a mocked Uniandes API ───
+    const ctxC = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const pc = await ctxC.newPage(); watch(pc);
+    const asked = [];
+    const cb = (nrc, prefix, num, title) => ({ nrc: String(nrc), class: prefix, course: num, section: '1', title, credits: '2', maxenrol: '30', enrolled: '5', seatsavail: '25', term: '202710', ptrm: '1', campus: 'Campus Principal', instructors: [{ name: 'X' }], schedules: [{ m: 'M', time_ini: '0900', time_fin: '1020', classroom: 'C_1' }] });
+    await pc.route(/ofertadecursos\.uniandes\.edu\.co\/api\/courses/, r => {
+      const u = new URL(r.request().url()); const prefix = u.searchParams.get('prefix'); const name = u.searchParams.get('nameInput');
+      asked.push(prefix || name);
+      let body = [];
+      if (prefix === 'CBCA') body = [cb(1, 'CBCA', '1092', 'MÚSICA Y SOCIEDAD'), cb(2, 'CBCA', '1123', 'HISTORIA DEL ARTE')];
+      else if (prefix === 'CBPC') body = [cb(3, 'CBPC', '1056', 'PENSAMIENTO CIENTÍFICO')];
+      else if (name === 'Arte') body = Array.from({ length: 160 }, (_, i) => cb(100 + i, 'ARTE', String(1000 + i), `CURSO ${i}`));
+      r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+    });
+    await step('CBU search: "CBU música" asks the CBU prefixes and lists only matching courses', async () => {
+      await pc.goto(base);
+      await pc.click('.program-card[data-program="imec"]');
+      await pc.click('[data-action="search:open"] >> nth=0');
+      await pc.fill('#search-q', 'CBU música');
+      await pc.press('#search-q', 'Enter');
+      await pc.waitForSelector('#search-results .card');
+      assert.equal(await pc.locator('#search-results .card').count(), 1);
+      assert.ok(await pc.locator('#search-results >> text=Música Y Sociedad').count() || await pc.locator('#search-results >> text=Música y Sociedad').count());
+      for (const p of ['CBCC', 'CBCO', 'CBPC', 'CBCA']) assert.ok(asked.includes(p), `asked prefix ${p}`);
+    });
+    await step('a large result asks first; cancelling leaves the dialog open (no loop), accepting keeps the results', async () => {
+      await pc.fill('#search-q', 'Arte');
+      await pc.press('#search-q', 'Enter');
+      await pc.waitForSelector('.dlg-text');
+      await pc.click('.dlg-foot >> text=Cancelar');
+      await pc.waitForSelector('#search-q');
+      assert.equal(await pc.locator('.dlg-text').count(), 0, 'no second confirmation');
+      await pc.press('#search-q', 'Enter');
+      await pc.waitForSelector('.dlg-text');
+      await pc.click('.dlg-foot >> text=Cargar todas');
+      await pc.waitForSelector('#search-results .card');
+    });
+    await ctxC.close();
+
     const phone = await browser.newContext({ ...devices['iPhone 13'] });
     const pp = await phone.newPage(); watch(pp);
     await pp.goto(base);
