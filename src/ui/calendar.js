@@ -45,7 +45,19 @@ export function renderCalendar() {
   const options = [];
   if (focusCode && ui.showOptions && !S.gen) {
     const used = new Set([...chosenIds, ...(prevIds || [])]);
-    courseInfo(focusCode).secs.forEach(s => {
+    // Only the next step of the combination: magistrales first, then the complementarias of the chosen
+    // one. Once both are chosen nothing else is drawn; change sections from the list.
+    const info = courseInfo(focusCode);
+    const mine = S.selected.filter(s => s.code === focusCode);
+    const mag = mine.find(s => kindOf(s) === 'mag'), comp = mine.find(s => kindOf(s) === 'comp');
+    let pool = info.secs;
+    if (info.mags.length && info.comps.length) {
+      if (!mag && !comp) pool = info.mags;
+      else if (mag && !comp) pool = info.compsFor(mag);
+      else if (comp && !mag) pool = info.mags.filter(m => info.compatible(m, comp));
+      else pool = [];
+    }
+    pool.forEach(s => {
       if (used.has(s.id)) return;
       if (ui.onlySeats && !hasSeats(s)) return;
       const clash = S.selected.some(o => o.code !== focusCode && hasTimeConflict(o, s)) || hardBusy(S.rules).some(b => overlapsBusy(s, b));
@@ -64,7 +76,7 @@ export function renderCalendar() {
   const overlayFriends = (S.friends || []).filter(f => (S.prefs.overlay || []).includes(f.id));
   const hint = $('#cal-hint');
   if (hint) hint.textContent = overlayFriends.length ? `En gris: ${overlayFriends.map(f => f.name).join(', ')}`
-    : focusCode && ui.showOptions && !S.gen ? 'Clic en un contorno punteado para elegir esa opción' : (S.gen ? 'Vista de la opción generada' : 'Clic en un bloque para abrir su materia · clic en un espacio libre para ver qué cabe');
+    : focusCode && ui.showOptions && !S.gen ? (options.length ? 'Clic en un contorno punteado para elegir esa opción' : 'Combinación completa: cambia las secciones desde la lista') : (S.gen ? 'Vista de la opción generada' : 'Clic en un bloque para abrir su materia · clic en un espacio libre para ver qué cabe');
 
   const slotsOf = (list, day) => { const out = []; list.forEach(x => (x.sec.schedules || []).forEach(sch => { if (sch.days.includes(day)) out.push({ ...x, sch, s: timeToMinutes(sch.start_time), e: timeToMinutes(sch.end_time) }); })); return out; };
   let html = '';

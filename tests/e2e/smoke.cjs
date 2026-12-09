@@ -118,6 +118,13 @@ const step = async (name, fn) => { await fn(); steps.push(name); console.log(`âœ
       await shot(page, 'e2e-04-course.png');
       await page.click('[data-action="course:close"]');
     });
+    await step('the calendar draws only the next step of a course (never magistral and complementaria options together)', async () => {
+      await page.click('.course-card [data-action="course:focus"][data-key="QUIM1103"]');
+      await page.waitForTimeout(150);
+      const kinds = await page.$$eval('#cal-grid [data-action="cal:option"]', els => [...new Set(els.map(e => /Complementaria/.test(e.title) ? 'comp' : 'mag'))]);
+      assert.ok(kinds.length <= 1, `options of one kind at a time, got ${kinds}`);
+      await page.click('[data-action="course:close"]');
+    });
     await step('custom dialogs replace prompt(): rename a draft', async () => {
       await page.click('#hz-toolbar [data-action="draft:menu"]');
       await page.click('[data-action="draft:rename"]');
