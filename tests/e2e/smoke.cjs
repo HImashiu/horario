@@ -323,6 +323,7 @@ const step = async (name, fn) => { await fn(); steps.push(name); console.log(`âœ
       if (prefix === 'CBCA') body = [cb(1, 'CBCA', '1092', 'MÃšSICA Y SOCIEDAD'), cb(2, 'CBCA', '1123', 'HISTORIA DEL ARTE')];
       else if (prefix === 'CBPC') body = [cb(3, 'CBPC', '1056', 'PENSAMIENTO CIENTÃFICO')];
       else if (name === 'QUIM1103') body = [cb(7, 'QUIM', '1103', 'QUIMICA')];
+      else if (name === 'QUIM1104') body = [{ ...cb(10850, 'QUIM', '1104', 'LABORATORIO DE QUIMICA'), section: '10', term: '202710', schedules: [{ j: 'J', time_ini: '0630', time_fin: '0920' }] }, { ...cb(10850, 'QUIM', '1104', 'LABORATORIO DE QUIMICA'), section: '10', term: '202620', schedules: [{ i: 'I', time_ini: '0800', time_fin: '1050' }] }];
       else if (name === 'Arte') body = Array.from({ length: 160 }, (_, i) => cb(100 + i, 'ARTE', String(1000 + i), `CURSO ${i}`));
       r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
     });
@@ -365,6 +366,8 @@ const step = async (name, fn) => { await fn(); steps.push(name); console.log(`âœ
         await pc.click('.pblock[data-key="QUIM1103"]');
         await pc.waitForSelector('.toast >> text=correquisito');
         await pc.waitForFunction(() => { try { const b = JSON.parse(localStorage.getItem('bannerScheduleBuilderState_v1')).basket.map(x => x.code); return b.includes('QUIM1103') && b.includes('QUIM1104'); } catch { return false; } }, null, { timeout: 5000 });
+        // The API sends every term; the lab must come from the latest one (Thursday), not last semester's (Wednesday).
+        await pc.waitForFunction(() => { try { const l = JSON.parse(localStorage.getItem('bannerScheduleBuilderState_v1')).sections.filter(x => x.code === 'QUIM1104'); return l.length === 1 && l[0].term === '202710' && l[0].schedules[0].days[0] === 'Jueves'; } catch { return false; } }, null, { timeout: 5000 });
       }
     });
     await ctxC.close();
