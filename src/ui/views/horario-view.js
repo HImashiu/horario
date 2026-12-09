@@ -18,6 +18,7 @@ import { openPopover, togglePopover, closePopover, popoverOpen, refreshPopover, 
 import { renderCalendar, renderMobileDays, openSlotPopup } from '../calendar.js';
 import { queueFetch, refreshAll } from '../fetch-queue.js';
 import { openSearch } from './search-dialog.js';
+import { coreqParents, removeCoreqChildren } from '../coreqs.js';
 import { copyNRCs, copySummary, downloadSummary, printSchedule } from './export-view.js';
 import { activePensum } from '../state.js';
 
@@ -182,12 +183,19 @@ function courseListHtml() {
       <button class="btn btn-primary" data-action="nav" data-view="pensum">Ir a mi pénsum</button>
       <button class="link text-xs" data-action="demo:load">o prueba con datos demo</button></div>`;
   }
-  list.forEach(st => {
+  // Add-on courses (the lab) sit right under the course they go with.
+  const par = coreqParents();
+  const ordered = [];
+  list.filter(st => !par.has(st.item.code)).forEach(st => { ordered.push(st); list.filter(x => par.get(x.item.code) === st.item.code).forEach(x => ordered.push(x)); });
+  list.forEach(x => { if (!ordered.includes(x)) ordered.push(x); });
+  ordered.forEach(st => {
     const it = st.item, c = colorsFor(it.key), info = st.info;
-    const meta = [it.code ? fmtCode(it.code) : 'Electiva', it.credits !== null ? `${it.credits} cr` : (it.code && creditsOf(it.code) !== null ? `${creditsOf(it.code)} cr` : ''), info ? structureLabel(info) : ''].filter(Boolean).join(' · ');
+    const parentIt = par.has(it.code) ? itemForCode(par.get(it.code)) : null;
+    const withKids = [...par].some(([, pc]) => pc === it.code);
+    const meta = [parentIt ? `Va con ${parentIt.title}` : (it.code ? fmtCode(it.code) : 'Electiva'), it.credits !== null ? `${it.credits} cr` : (it.code && creditsOf(it.code) !== null ? `${creditsOf(it.code)} cr` : ''), info ? structureLabel(info) + (withKids ? ' + laboratorio' : '') : ''].filter(Boolean).join(' · ');
     const hint = statusHint(st);
     const hintCls = st.conflictWith ? 'text-danger' : isPending(st) ? 'text-warn' : 'muted';
-    html += `<div class="course-card group ${st.skipped ? 'is-skipped' : ''}">
+    html += `<div class="course-card group ${st.skipped ? 'is-skipped' : ''}" ${parentIt ? `style="margin-left:14px;border-left:4px solid ${c.dot}"` : ''}>
       <div class="flex items-start gap-2 p-3 pb-2">
         <button class="flex-1 min-w-0 text-left flex items-start gap-2.5" data-action="course:focus" data-hover="course:hover" ${data({ key: it.key, hkey: it.key })}>
           <span class="w-2.5 h-2.5 mt-1.5 rounded-full flex-shrink-0 ${st.skipped ? 'opacity-40' : ''}" style="background:${c.dot}"></span>
@@ -528,7 +536,7 @@ handle({
     closePopover();
     const it = basketItem(key); if (!it) return;
     if (courseInUse(key) && !(await confirmDialog({ title: `¿Quitar ${it.title}?`, body: 'También sale de todos tus horarios.', confirm: 'Quitar', danger: true }))) return;
-    removeFromBasket(key); if (ui.focusKey === key) ui.focusKey = null;
+    const gone = removeCoreqChildren(basketItem(key) || {}); removeFromBasket(key); if (ui.focusKey === key || gone.length) ui.focusKey = null;
     toast(`${it.title} quitada de Mis materias.`, 'info'); commit();
   },
   'course:fetch': ({ key }) => { closePopover(); const it = basketItem(key); if (it?.code) { queueFetch([it.code]); commit(); } },

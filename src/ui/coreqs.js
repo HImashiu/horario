@@ -1,7 +1,7 @@
 // Corequisites that come along with a course (Química → its lab QUIM1104).
 // `S.profile.coreqDone` remembers each "course>corequisite" pair that was already handled, so a lab
 // the student removed on purpose is not added again the next time the app opens.
-import { S, itemForCode, addToBasket } from '../state/store.js';
+import { S, itemForCode, addToBasket, removeFromBasket } from '../state/store.js';
 import { courseMeta, categoryForCode, routeOf } from '../core/pensum.js';
 import { makeCtx, missingCoreqs } from '../core/eligibility.js';
 import { fmtCode } from '../core/requirements.js';
@@ -28,6 +28,7 @@ export function addCoreqsFor(code, { once = false } = {}) {
     markCoreqDone(code, c);
     added.push(c);
   }
+  linkCoreqColors();
   if (added.length) queueFetch(added);
   return added;
 }
@@ -39,5 +40,41 @@ export function addCoreqsFor(code, { once = false } = {}) {
 export function syncCoreqs() {
   const added = [];
   S.basket.filter(b => b.code).forEach(b => added.push(...addCoreqsFor(b.code, { once: true })));
+  linkCoreqColors();
   return added;
+}
+
+/**
+ * Add-on courses that travel with another one (the lab with Química): child code → parent code.
+ * Only corequisites the pensum lists outside its blocks (`external`) and that came along as a corequisite.
+ */
+export function coreqParents() {
+  const p = activePensum(), out = new Map();
+  if (!p) return out;
+  S.basket.forEach(parent => {
+    if (!parent.code) return;
+    (courseMeta(p, parent.code)?.coreq || []).forEach(t => {
+      const child = typeof t === 'string' ? itemForCode(t) : null;
+      if (child && child.source === 'coreq' && p.external?.[t] && t !== parent.code) out.set(t, parent.code);
+    });
+  });
+  return out;
+}
+
+/** Removes the add-on courses that only travel with `item` (call before or after removing it). Returns their titles. */
+export function removeCoreqChildren(item) {
+  const titles = [];
+  [...coreqParents()].filter(([, par]) => par === item.code).forEach(([child]) => {
+    const it = itemForCode(child); if (!it) return;
+    removeFromBasket(it.key); titles.push(it.title);
+  });
+  return titles;
+}
+
+/** An add-on course (the lab) is drawn in the colour of the course it goes with. */
+export function linkCoreqColors() {
+  coreqParents().forEach((parentCode, childCode) => {
+    const child = itemForCode(childCode), parent = itemForCode(parentCode);
+    if (child && parent) child.color = parent.color;
+  });
 }

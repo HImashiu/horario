@@ -14,7 +14,7 @@ import { gradCardHtml, gradChipHtml } from './plan-dialog.js';
 import { openPopover, closePopover, openDialog, closeDialog, confirmDialog, toast } from '../layer.js';
 import { queueFetch } from '../fetch-queue.js';
 import { openSearch } from './search-dialog.js';
-import { markCoreqDone, syncCoreqs } from '../coreqs.js';
+import { markCoreqDone, syncCoreqs, removeCoreqChildren, linkCoreqColors } from '../coreqs.js';
 
 const mode = () => (S.prefs.pensumMode === 'history' ? 'history' : 'plan');
 const routeId = p => routeOf(p, S.profile.route).id;
@@ -305,6 +305,7 @@ const blockByKey = key => { const p = activePensum(); return p ? blocksOf(p, rou
 
 async function removeItem(item) {
   if (courseInUse(item.key) && !(await confirmDialog({ title: `¿Quitar ${item.title}?`, body: 'También sale de tus horarios, con las secciones que elegiste.', confirm: 'Quitar', danger: true }))) return false;
+  removeCoreqChildren(item);
   removeFromBasket(item.key);
   return true;
 }
@@ -323,6 +324,7 @@ function addBlock(p, ctx, b) {
     added.push(code);
     if (b.kind === 'course') markCoreqDone(b.code, code);
   }
+  linkCoreqColors();
   const fetchCodes = added.filter(Boolean);
   if (fetchCodes.length) queueFetch(fetchCodes);
   return { coreqs: added.slice(b.kind === 'course' ? 1 : 0), warn };
