@@ -357,6 +357,16 @@ const step = async (name, fn) => { await fn(); steps.push(name); console.log(`�
       await pc.waitForSelector('.toast >> text=con su correquisito');
       await pc.waitForFunction(() => { try { const b = JSON.parse(localStorage.getItem('bannerScheduleBuilderState_v1')).basket.map(x => x.code); return b.includes('QUIM1103') && b.includes('QUIM1104'); } catch { return false; } }, null, { timeout: 5000 });
     });
+    await step('Civil and Física: tapping Química also adds its lab QUIM1104', async () => {
+      for (const program of ['civil', 'fisica']) {
+        await pc.evaluate(() => localStorage.clear());
+        await pc.goto(base);
+        await pc.click(`.program-card[data-program="${program}"]`);
+        await pc.click('.pblock[data-key="QUIM1103"]');
+        await pc.waitForSelector('.toast >> text=correquisito');
+        await pc.waitForFunction(() => { try { const b = JSON.parse(localStorage.getItem('bannerScheduleBuilderState_v1')).basket.map(x => x.code); return b.includes('QUIM1103') && b.includes('QUIM1104'); } catch { return false; } }, null, { timeout: 5000 });
+      }
+    });
     await ctxC.close();
 
     const phone = await browser.newContext({ ...devices['iPhone 13'] });

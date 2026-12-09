@@ -133,7 +133,10 @@
     "QUIM1103": {
       "name": "Química General",
       "credits": 3,
-      "cat": "integral"
+      "cat": "integral",
+      "coreq": [
+        "QUIM1104"
+      ]
     },
     "FISI1548": {
       "name": "Física Moderna",
@@ -358,6 +361,10 @@
     },
     "FISI3760": {
       "label": "Electivo de integración",
+      "kind": "course"
+    },
+    "QUIM1104": {
+      "label": "Laboratorio de Química",
       "kind": "course"
     }
   },
@@ -640,6 +647,7 @@
     }
   ],
   "review": [
-    "Decidido: Proyecto (FISI 3981) pide cualquiera de los cinco cursos que lista (FISI 3515, 2551, 2528, 2632 o 3540)."
+    "Decidido: Proyecto (FISI 3981) pide cualquiera de los cinco cursos que lista (FISI 3515, 2551, 2528, 2632 o 3540).",
+    "Agregado por pedido del estudiante: el PDF no lista el Laboratorio de Química (QUIM 1104), pero todos los estudiantes lo cursan junto con Química (QUIM 1103); se modela como su correquisito, igual que en Ingeniería Mecánica. Verifica con tu coordinación."
   ]
 }

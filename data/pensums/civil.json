@@ -55,7 +55,10 @@
     "QUIM1103": {
       "name": "Química",
       "credits": 3,
-      "cat": "ciencias"
+      "cat": "ciencias",
+      "coreq": [
+        "QUIM1104"
+      ]
     },
     "ICYA1001": {
       "name": "Introducción a Ingeniería Civil y Ambiental",
@@ -415,6 +418,10 @@
     "RECLEC": {
       "label": "Requisito de lectura en inglés",
       "kind": "requirement"
+    },
+    "QUIM1104": {
+      "label": "Laboratorio de Química",
+      "kind": "course"
     }
   },
   "slotKinds": {
@@ -664,6 +671,7 @@
     "La caja del semestre 7 dice \"ICYA 2304 O ICYA 2203\". Se lee como: ICYA 3305 pide ICYA 2304 e ICYA 3202 pide ICYA 2203.",
     "\"Fundamentos Generales en Ingeniería (FGI)\" (2 cr) no tiene código en el currículo.",
     "El ícono del requisito de lectura en inglés está sobre ICYA 2401 (semestre 4), aunque la nota dice quinto semestre. Se aplica a ambos.",
-    "Precálculo aparece en verde (Educación general) porque vale como CLE."
+    "Precálculo aparece en verde (Educación general) porque vale como CLE.",
+    "Agregado por pedido del estudiante: el PDF no lista el Laboratorio de Química (QUIM 1104), pero todos los estudiantes lo cursan junto con Química (QUIM 1103); se modela como su correquisito, igual que en Ingeniería Mecánica. Verifica con tu coordinación."
   ]
 }
