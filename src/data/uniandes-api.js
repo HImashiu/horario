@@ -71,12 +71,24 @@ export function normalizeQuery(q) {
 export const searchUrl = (query, term = '') =>
   `${UNIANDES_API}?term=${encodeURIComponent(term || '')}&ptrm=&prefix=&attr=&nameInput=${encodeURIComponent(normalizeQuery(query).replace(/\s+/g, '_'))}`;
 
+/**
+ * With no term in the request the API answers with every term it has (e.g. 202620 and 202710), and the
+ * same NRC appears once per term with different times. Keep the latest term only, otherwise last
+ * semester's schedule overwrites the coming one.
+ */
+export function latestTermOnly(items) {
+  const terms = items.map(i => String(i.term || '')).filter(Boolean).sort();
+  if (!terms.length) return items;
+  const latest = terms[terms.length - 1];
+  return items.filter(i => !i.term || String(i.term) === latest);
+}
+
 /** Fetch raw items for a query. Throws on network/CORS errors. */
 export async function fetchRaw(query, term = '', fetchImpl = globalThis.fetch) {
   const response = await fetchImpl(searchUrl(query, term));
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = await response.json();
-  return Array.isArray(data) ? data : [];
+  return Array.isArray(data) ? latestTermOnly(data) : [];
 }
 
 // ─── CBU (Ciclo Básico Uniandino) ────────────────────────────
@@ -109,6 +121,6 @@ export async function fetchCbu(words = '', term = '', fetchImpl = globalThis.fet
   }));
   const ok = results.filter(r => r.status === 'fulfilled');
   if (!ok.length) throw results[0].reason;
-  const all = ok.flatMap(r => r.value);
+  const all = latestTermOnly(ok.flatMap(r => r.value));
   return words ? all.filter(item => titleHasWords(item, words)) : all;
 }

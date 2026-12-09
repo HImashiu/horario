@@ -108,3 +108,14 @@ test('CBU search asks every CBU prefix and narrows by title words, ignoring acce
   assert.equal((await fetchCbu('', '', flaky)).length, CBU_PREFIXES.length - 1);
   await assert.rejects(fetchCbu('', '', async () => ({ ok: false, status: 500 })));
 });
+
+test('with several terms in the answer only the latest is kept, so last semester does not overwrite the coming one', async () => {
+  const { latestTermOnly, fetchRaw } = await import('../../src/data/uniandes-api.js');
+  const item = (nrc, term, day) => ({ nrc, term, class: 'QUIM', course: '1104', schedules: [{ [day]: day.toUpperCase(), time_ini: '0630', time_fin: '0920' }] });
+  const raw = [item('10850', '202710', 'j'), item('10850', '202620', 'i'), item('11938', '202620', 'j')];
+  assert.deepEqual(latestTermOnly(raw).map(i => `${i.nrc}/${i.term}`), ['10850/202710']);
+  assert.equal(latestTermOnly([{ nrc: '1' }]).length, 1, 'items without a term are kept');
+  const viaFetch = await fetchRaw('QUIM1104', '', async () => ({ ok: true, json: async () => raw }));
+  assert.equal(viaFetch.length, 1);
+  assert.equal(mapUniandesSection({ ...apiItem(), ...viaFetch[0], section: '10', course: '1104', class: 'QUIM', title: 'LABORATORIO DE QUIMICA' }).schedules[0].days[0], 'Jueves');
+});
